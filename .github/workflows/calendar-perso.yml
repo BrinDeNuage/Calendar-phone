@@ -1,0 +1,60 @@
+name: Calendar perso (APK)
+
+# Construit l'appli native avec tes personnalisations (perso/customize.py),
+# la signe avec ta clé et la publie dans les Releases du fork.
+# Lancement : onglet Actions → « Calendar perso (APK) » → Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Personnalisations (couleurs, police, nom, icône)
+        run: python3 perso/customize.py
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Android SDK
+        run: |
+          echo "${ANDROID_HOME}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "${ANDROID_HOME}/platform-tools" >> "$GITHUB_PATH"
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Clé de signature
+        run: |
+          mkdir -p keystore
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > keystore/calendar-release.jks
+          cat > keystore/release.keystore.properties <<PROPS
+          storeFile=calendar-release.jks
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          PROPS
+
+      # -PplayStore=true coupe la vérification quotidienne des mises à jour
+      # de l'appli officielle (qui te proposerait un APK signé par une autre clé).
+      - name: Compilation de l'APK signé
+        run: ./gradlew :app:assembleRelease -PplayStore=true
+
+      - name: Renommer l'APK
+        run: cp app/build/outputs/apk/release/app-release.apk "calendar-${{ github.run_number }}.apk"
+
+      - name: Publier dans les Releases du fork
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: calendar-${{ github.run_number }}
+          name: Calendar ${{ github.run_number }}
+          files: calendar-*.apk
