@@ -34,15 +34,46 @@ jobs:
           "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Clé de signature
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p keystore
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > keystore/calendar-release.jks
-          cat > keystore/release.keystore.properties <<PROPS
-          storeFile=calendar-release.jks
-          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
-          PROPS
+          # Retire espaces et retours à la ligne éventuellement collés avec la clé
+          printf '%s' "$KS_B64" | tr -d ' \r\n' | base64 -d > keystore/calendar-release.jks
+          # Écrit le fichier de propriétés sans que le shell ne touche aux
+          # caractères spéciaux du mot de passe ($, \, !, espaces…)
+          python3 - <<'PY'
+          import os
+          def clean(v): return v.strip('\r\n')
+          def esc(v):
+              # Gradle lit ce fichier en ISO-8859-1 : on échappe \\ et tout
+              # caractère non ASCII (é, è, ç, €…) en \\uXXXX
+              out = []
+              for ch in clean(v):
+                  if ch == '\\':
+                      out.append('\\\\')
+                  elif ord(ch) > 126:
+                      out.append('\\u%04x' % ord(ch))
+                  else:
+                      out.append(ch)
+              return ''.join(out)
+          with open('keystore/release.keystore.properties', 'w') as f:
+              f.write('storeFile=calendar-release.jks\n')
+              f.write('storePassword=' + esc(os.environ['KS_PASS']) + '\n')
+              f.write('keyAlias=' + esc(os.environ['KEY_ALIAS']) + '\n')
+              f.write('keyPassword=' + esc(os.environ['KEY_PASS']) + '\n')
+          PY
+          # Vérification claire avant la longue compilation
+          if ! keytool -list -keystore keystore/calendar-release.jks \
+               -storepass "$(printf '%s' "$KS_PASS" | tr -d '\r\n')" \
+               -alias "$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n')" > /dev/null; then
+            echo "::error::La clé ne s'ouvre pas : ANDROID_KEYSTORE_PASSWORD ne correspond pas à ANDROID_KEYSTORE_BASE64, ou l'alias n'est pas « calendar »."
+            exit 1
+          fi
+          echo "✓ Clé de signature OK"
 
       # -PplayStore=true coupe la vérification quotidienne des mises à jour
       # de l'appli officielle (qui te proposerait un APK signé par une autre clé).
