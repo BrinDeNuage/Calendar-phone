@@ -40,6 +40,7 @@ DARK = {
     "Green": "Color(0xFF258723)",
     "Amber": "Color(0xFFF78400)",
     "Plum": "Color(0xFF9941B2)",
+    "eventTintScale": "20f",                # événements en couleur pleine (1.6f à l'origine)
 }
 
 APP_NAME = "Calendar"
@@ -99,8 +100,46 @@ def replace_icon() -> None:
     print("✓ Icône : ton logo")
 
 
+def rename_agenda() -> None:
+    """« Agenda » → « List » (non bloquant si le texte a changé)."""
+    edits = [
+        (MAIN / "java/calino/malinov/ski/util/CalinoDisplayOptions.kt", 'Agenda("Agenda", null)', 'Agenda("List", null)'),
+        (MAIN / "java/calino/malinov/ski/ui/components/CalinoComponents.kt", 'if (direction == 1) "Agenda" else', 'if (direction == 1) "List" else'),
+    ]
+    for path, old, new in edits:
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        if old in text:
+            path.write_text(text.replace(old, new), encoding="utf-8")
+        else:
+            print(f"::warning::« Agenda » non trouvé dans {path.name} (ignoré)")
+    print("✓ « Agenda » renommé en « List »")
+
+
+def remove_borders() -> None:
+    """Remplace Modifier.border() par la version perso (bordures discrètes masquées)."""
+    src = MAIN / "java/calino/malinov/ski"
+    target_dir = src / "perso"
+    target_dir.mkdir(exist_ok=True)
+    shutil.copyfile(PERSO / "PersoBorder.kt", target_dir / "PersoBorder.kt")
+    old = "import androidx.compose.foundation.border\n"
+    new = "import calino.malinov.ski.perso.border\n"
+    count = 0
+    for kt in src.rglob("*.kt"):
+        if kt.parent == target_dir:
+            continue
+        text = kt.read_text(encoding="utf-8")
+        if old in text:
+            kt.write_text(text.replace(old, new), encoding="utf-8")
+            count += 1
+    if count == 0:
+        fail("aucun « import androidx.compose.foundation.border » trouvé")
+    print(f"✓ Bordures discrètes masquées ({count} fichiers)")
+
+
 if __name__ == "__main__":
     patch_theme()
     replace_font()
     rename_app()
     replace_icon()
+    rename_agenda()
+    remove_borders()
