@@ -367,7 +367,11 @@ def week_default_view() -> None:
     edit(opts, [
         ('    Week("Week", 0f),', '    Week("Week strip", 0f),'),
         ('    Range("Range", null),', '    Range("Week", null),'),
-        ("        val Default = Week\n", "        val Default = Range\n"),
+        ("""        val Default = Week
+
+        fun fromName(name: String?): CalinoDefaultView =""", """        val Default = Range
+
+        fun fromName(name: String?): CalinoDefaultView ="""),
     ], "Vue par défaut")
     edit(MAIN / "res/values/strings_calendar.xml", [
         ('<string name="cal_route_range">Range</string>', '<string name="cal_route_range">Week</string>'),
