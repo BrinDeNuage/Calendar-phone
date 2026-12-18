@@ -136,6 +136,74 @@ def remove_borders() -> None:
     print(f"✓ Bordures discrètes masquées ({count} fichiers)")
 
 
+def edit(path, pairs, label: str) -> None:
+    """Remplace chaque (ancien, nouveau) dans path ; échoue si un texte manque."""
+    text = path.read_text(encoding="utf-8")
+    for old, new in pairs:
+        if old not in text:
+            fail(f"{label} : texte introuvable dans {path.name} → {old.strip()[:60]!r}")
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8")
+
+
+def no_dark_lightening() -> None:
+    """Mode sombre : couleurs d'événements telles quelles (plus d'éclaircissement)."""
+    edit(MAIN / "java/calino/malinov/ski/design/CalinoTheme.kt", [(
+        "return DarkHues[color.value] ?: lerp(color, Ink, .26f)",
+        "return color",
+    )], "Couleurs sombres")
+    print("✓ Couleurs des tuiles sans éclaircissement")
+
+
+def widget_tweaks() -> None:
+    """Widget agenda : pastille de couleur plus grande, pastilles de texte retirées."""
+    widget = MAIN / "java/calino/malinov/ski/widget"
+    edit(widget / "CalinoWidgetStyles.kt", [(
+        """                    .size(5.wdp)
+                    .background(CalinoWidgetColors.record(row.color))
+                    .cornerRadius(3.wdp),""",
+        """                    .size(10.wdp)
+                    .background(CalinoWidgetColors.record(row.color))
+                    .cornerRadius(5.wdp),""",
+    )], "Pastille du widget")
+    edit(widget / "CalinoAgendaWidget.kt", [
+        ("                HeaderPills(today, lookAhead)\n", ""),
+        ("                    FooterPill(agenda, today, lookAhead)\n", ""),
+        # Plus de pastilles au-dessus : la liste remonte (petite marge seulement)
+        ("private val ListGap: Dp @Composable get() = PillHeight + PillInset + 2.wdp",
+         "private val ListGap: Dp @Composable get() = PillInset"),
+    ], "Pastilles du widget")
+    print("✓ Widget : grosse pastille, sans « Today / Next 7 days / Open agenda »")
+
+
+def rename_calino_texts() -> None:
+    """« Calino » visible dans le menu et la recherche → « Calendar »."""
+    edit(MAIN / "java/calino/malinov/ski/ui/components/NavSidebar.kt", [(
+        '                                "Calino",\n',
+        f'                                "{APP_NAME}",\n',
+    )], "Titre du menu")
+    edit(MAIN / "res/values/strings.xml", [
+        ('<string name="phone_search_hint">Search Calino</string>',
+         f'<string name="phone_search_hint">Search {APP_NAME}</string>'),
+        ("open them in Calino,", f"open them in {APP_NAME},"),
+    ], "Textes Calino")
+    print(f"✓ « Calino » → « {APP_NAME} » (menu, recherche)")
+
+
+def trim_drawer() -> None:
+    """Menu latéral : Year, Range et Tasks masqués ; « Agenda » → « List »."""
+    edit(MAIN / "java/calino/malinov/ski/ui/components/NavSidebar.kt", [
+        ("        NavItem(routeLabel(PockRoute.Year), PockRoute.Year, pockRouteIcon(PockRoute.Year)),\n", ""),
+        ("        NavItem(routeLabel(PockRoute.Range), PockRoute.Range, pockRouteIcon(PockRoute.Range)),\n", ""),
+        ("        NavItem(routeLabel(PockRoute.Tasks), PockRoute.Tasks, pockRouteIcon(PockRoute.Tasks)),\n", ""),
+    ], "Menu latéral")
+    edit(MAIN / "res/values/strings_calendar.xml", [(
+        '<string name="cal_route_agenda">Agenda</string>',
+        '<string name="cal_route_agenda">List</string>',
+    )], "Libellé Agenda")
+    print("✓ Menu latéral : Year/Range/Tasks masqués, « List »")
+
+
 if __name__ == "__main__":
     patch_theme()
     replace_font()
@@ -143,3 +211,7 @@ if __name__ == "__main__":
     replace_icon()
     rename_agenda()
     remove_borders()
+    no_dark_lightening()
+    widget_tweaks()
+    rename_calino_texts()
+    trim_drawer()
