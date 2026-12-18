@@ -191,17 +191,174 @@ def rename_calino_texts() -> None:
 
 
 def trim_drawer() -> None:
-    """Menu latéral : Year, Range et Tasks masqués ; « Agenda » → « List »."""
+    """Menu latéral : Year et Tasks masqués ; « Agenda » → « List »."""
     edit(MAIN / "java/calino/malinov/ski/ui/components/NavSidebar.kt", [
         ("        NavItem(routeLabel(PockRoute.Year), PockRoute.Year, pockRouteIcon(PockRoute.Year)),\n", ""),
-        ("        NavItem(routeLabel(PockRoute.Range), PockRoute.Range, pockRouteIcon(PockRoute.Range)),\n", ""),
         ("        NavItem(routeLabel(PockRoute.Tasks), PockRoute.Tasks, pockRouteIcon(PockRoute.Tasks)),\n", ""),
     ], "Menu latéral")
     edit(MAIN / "res/values/strings_calendar.xml", [(
         '<string name="cal_route_agenda">Agenda</string>',
         '<string name="cal_route_agenda">List</string>',
     )], "Libellé Agenda")
-    print("✓ Menu latéral : Year/Range/Tasks masqués, « List »")
+    print("✓ Menu latéral : Month / List / Range")
+
+
+def white_event_text() -> None:
+    """Texte sous les titres d'événements en blanc (liste, semaine, détail)."""
+    home = MAIN / "java/calino/malinov/ski/ui/home/HomeScreen.kt"
+    edit(home, [
+        ("Text(metadata, fontSize = 11.sp, lineHeight = 14.sp, color = CalinoColors.Ink2,",
+         "Text(metadata, fontSize = 11.sp, lineHeight = 14.sp, color = CalinoColors.Ink,"),
+        ("Text(metadata, fontSize = 11.sp, lineHeight = 14.sp, color = colors.Ink2,",
+         "Text(metadata, fontSize = 11.sp, lineHeight = 14.sp, color = colors.Ink,"),
+        ("""                        fontSize = 8.sp,
+                        lineHeight = CompactMetaLine.value.sp,
+                        color = colors.Ink2,""",
+         """                        fontSize = 8.sp,
+                        lineHeight = CompactMetaLine.value.sp,
+                        color = colors.Ink,"""),
+        ("""                            fontSize = 8.sp,
+                            lineHeight = CompactMetaLine.value.sp,
+                            color = colors.Ink3,""",
+         """                            fontSize = 8.sp,
+                            lineHeight = CompactMetaLine.value.sp,
+                            color = colors.Ink,"""),
+    ], "Texte des événements")
+    hero = MAIN / "java/calino/malinov/ski/ui/components/WhenHero.kt"
+    text = hero.read_text(encoding="utf-8")
+    if "CalinoColors.Ink2" not in text and "CalinoColors.Ink3" not in text:
+        fail("Texte du détail : couleurs introuvables dans WhenHero.kt")
+    text = text.replace("CalinoColors.Ink2", "CalinoColors.Ink").replace("CalinoColors.Ink3", "CalinoColors.Ink")
+    hero.write_text(text, encoding="utf-8")
+    print("✓ Texte sous les titres en blanc")
+
+
+def drawer_cleanup() -> None:
+    """Menu latéral : sans « CALENDAR », sans « Upcoming tasks », « Organize » seulement s'il sert."""
+    nav = MAIN / "java/calino/malinov/ski/ui/components/NavSidebar.kt"
+    edit(nav, [
+        ("""                            Text(
+                                stringResource(R.string.cal_calendar_caps),
+                                style = CalinoTypography.labelSmall.copy(fontSize = 8.sp, letterSpacing = .9.sp, color = CalinoColors.Ink3),
+                            )
+""", ""),
+        ("""                        SidebarUpcomingTasks(
+                            tasks = snapshot.tasks,
+                            onTaskClick = onTaskClick,
+                            onTaskComplete = onTaskComplete,
+                            onTaskAction = onTaskAction,
+                        )
+""", ""),
+        ("""                        SidebarSectionDivider()
+                        SidebarSectionLabel(stringResource(R.string.cal_organize_group))
+                        SidebarNavGroup {
+                            mainItems.forEach { item ->
+                                NavRow(item, selected = selectedRoute == item.route) {
+                                    onRoute(item.route)
+                                    onDismiss()
+                                }
+                            }
+                        }
+""", """                        if (mainItems.isNotEmpty()) {
+                        SidebarSectionDivider()
+                        SidebarSectionLabel(stringResource(R.string.cal_organize_group))
+                        SidebarNavGroup {
+                            mainItems.forEach { item ->
+                                NavRow(item, selected = selectedRoute == item.route) {
+                                    onRoute(item.route)
+                                    onDismiss()
+                                }
+                            }
+                        }
+                        }
+"""),
+    ], "Menu latéral (nettoyage)")
+    print("✓ Menu latéral : sans CALENDAR, Upcoming tasks ni Organize vide")
+
+
+def calendar_eye() -> None:
+    """Calendriers du menu : un œil (affiché / masqué) au lieu de la coche colorée."""
+    icons = MAIN / "java/calino/malinov/ski/ui/components/CalinoIcons.kt"
+    eye = "moveTo(2f, 12f); curveTo(4.5f, 7f, 8f, 5f, 12f, 5f); curveTo(16f, 5f, 19.5f, 7f, 22f, 12f); curveTo(19.5f, 17f, 16f, 19f, 12f, 19f); curveTo(8f, 19f, 4.5f, 17f, 2f, 12f); close(); circle(12f, 12f, 3f)"
+    anchor = '    val ChevronLeft: ImageVector by lazy {'
+    edit(icons, [(anchor,
+        f'    val Eye: ImageVector by lazy {{ icon("eye") {{ {eye} }} }}\n'
+        f'    val EyeOff: ImageVector by lazy {{ icon("eye-off") {{ {eye}; moveTo(3f, 3f); lineTo(21f, 21f) }} }}\n'
+        + anchor)], "Icône œil")
+    nav = MAIN / "java/calino/malinov/ski/ui/components/NavSidebar.kt"
+    edit(nav, [("""                    Box(
+                        Modifier
+                            .size(20.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (visible) Color(row.calendar.color) else Color.Transparent)
+                            .border(1.dp, Color(row.calendar.color), RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (visible) {
+                            Icon(CalinoIcons.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+""", """                    Icon(
+                        if (visible) CalinoIcons.Eye else CalinoIcons.EyeOff,
+                        null,
+                        tint = if (visible) Color(0xFFA0A0A0) else Color(0xFF606060),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Box(
+                    Modifier
+                        .padding(end = 10.dp)
+                        .size(9.dp)
+                        .clip(CircleShape)
+                        .background(Color(row.calendar.color)),
+                )
+""")], "Œil des calendriers")
+    print("✓ Calendriers : œil + pastille de couleur")
+
+
+def notification_icon() -> None:
+    """Petite icône de notification : silhouette blanche du logo (au lieu d'un rond blanc)."""
+    target = MAIN / "res/drawable-nodpi"
+    target.mkdir(exist_ok=True)
+    shutil.copyfile(PERSO / "ic_stat_calendar.png", target / "ic_stat_calendar.png")
+    count = 0
+    for kt in (MAIN / "java/calino/malinov/ski/notify").glob("*.kt"):
+        text = kt.read_text(encoding="utf-8")
+        if ".setSmallIcon(R.mipmap.ic_launcher)" in text:
+            kt.write_text(text.replace(".setSmallIcon(R.mipmap.ic_launcher)", ".setSmallIcon(R.drawable.ic_stat_calendar)"), encoding="utf-8")
+            count += 1
+    if count == 0:
+        fail("aucun setSmallIcon(R.mipmap.ic_launcher) trouvé")
+    print(f"✓ Icône de notification ({count} fichiers)")
+
+
+def widget_cards_style() -> None:
+    """Widget « Cards » : cartes grises arrondies, barre de couleur large, texte blanc (comme la vue List)."""
+    widget = MAIN / "java/calino/malinov/ski/widget"
+    edit(widget / "CalinoWidgetTheme.kt", [(
+        "    val accent = pair(light.Accent, dark.Accent)\n",
+        "    val accent = pair(light.Accent, dark.Accent)\n    val panel = pair(light.Panel, dark.Panel)\n",
+    )], "Couleur des cartes du widget")
+    edit(widget / "CalinoWidgetStyles.kt", [
+        ("""                .background(CalinoWidgetColors.recordTint(row.color))
+                .cornerRadius(11.wdp)""",
+         """                .background(CalinoWidgetColors.panel)
+                .cornerRadius(12.wdp)"""),
+        ("""                    .width(3.wdp)
+                    .height((if (row.location != null) 26.wdp else 16.wdp))
+                    .background(CalinoWidgetColors.record(row.color))
+                    .cornerRadius(2.wdp),""",
+         """                    .width(6.wdp)
+                    .height((if (row.location != null) 30.wdp else 20.wdp))
+                    .background(CalinoWidgetColors.record(row.color))
+                    .cornerRadius(3.wdp),"""),
+        ("style = TextStyle(color = CalinoWidgetColors.ink2, fontSize = 10.5.widgetSp),",
+         "style = TextStyle(color = CalinoWidgetColors.ink, fontSize = 10.5.widgetSp),"),
+        ("color = if (row.isNext) CalinoWidgetColors.accent else if (row.ended) CalinoWidgetColors.ink3 else CalinoWidgetColors.ink2,",
+         "color = if (row.isNext) CalinoWidgetColors.accent else if (row.ended) CalinoWidgetColors.ink3 else CalinoWidgetColors.ink,"),
+    ], "Widget Cards")
+    print("✓ Widget Cards : style de la vue List")
 
 
 if __name__ == "__main__":
@@ -215,3 +372,8 @@ if __name__ == "__main__":
     widget_tweaks()
     rename_calino_texts()
     trim_drawer()
+    white_event_text()
+    drawer_cleanup()
+    calendar_eye()
+    notification_icon()
+    widget_cards_style()
