@@ -477,6 +477,20 @@ def no_week_tasks() -> None:
     print("✓ Week : sans « Sometime this week »")
 
 
+def opaque_week_header() -> None:
+    """Week : bandeau des jours opaque (plus de transparence) ; plus de trait vert sous la barre du haut."""
+    edit(MAIN / "java/calino/malinov/ski/ui/range/RangeScreen.kt", [(
+        "            Modifier.fillMaxWidth().onSizeChanged { size ->\n                stripHeight",
+        "            Modifier.fillMaxWidth().background(CalinoColors.Canvas).onSizeChanged { size ->\n                stripHeight",
+    )], "Bandeau des jours")
+    edit(MAIN / "java/calino/malinov/ski/ui/components/CalinoComponents.kt", [(
+        """        Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 16.dp)
+            .background(CalinoColors.Accent.copy(alpha = .22f)),""",
+        """        Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 16.dp),""",
+    )], "Trait vert de l'en-tête")
+    print("✓ Bandeau des jours opaque, sans trait vert sous l'en-tête")
+
+
 if __name__ == "__main__":
     patch_theme()
     replace_font()
@@ -499,3 +513,4 @@ if __name__ == "__main__":
     countdown_white()
     agenda_day_header()
     no_week_tasks()
+    opaque_week_header()
