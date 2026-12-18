@@ -434,6 +434,49 @@ def label_font() -> None:
     print("✓ Titres de sections : police normale")
 
 
+def countdown_white() -> None:
+    """« in 3 hours », « in 2 days » : toujours en blanc."""
+    edit(MAIN / "java/calino/malinov/ski/ui/surfaces/SecondarySurfaces.kt", [(
+        "color = if (it.soon) CalinoColors.Accent else CalinoColors.Ink3,",
+        "color = androidx.compose.ui.graphics.Color.White,",
+    )], "Compte à rebours (détail)")
+    edit(MAIN / "java/calino/malinov/ski/ui/components/CalinoComponents.kt", [(
+        "color = if (countdownSoon) CalinoColors.Accent else CalinoColors.Ink3,",
+        "color = androidx.compose.ui.graphics.Color.White,",
+    )], "Compte à rebours (liste)")
+    print("✓ Compte à rebours en blanc")
+
+
+def agenda_day_header() -> None:
+    """Liste : jour et date en blanc, pastille verte pour aujourd'hui."""
+    edit(MAIN / "java/calino/malinov/ski/ui/surfaces/AgendaScreen.kt", [
+        ("""        Text(
+            weekday,
+            color = CalinoColors.Accent,""",
+         """        Text(
+            weekday,
+            color = androidx.compose.ui.graphics.Color.White,"""),
+        (".background(if (isToday) CalinoColors.AccentSoft else CalinoColors.Canvas)",
+         ".background(if (isToday) CalinoColors.Accent else CalinoColors.Canvas)"),
+        ("color = if (isToday) CalinoColors.Accent else CalinoColors.Ink3,\n                fontSize = 12.5.sp,",
+         "color = androidx.compose.ui.graphics.Color.White,\n                fontSize = 12.5.sp,"),
+    ], "En-têtes de jours de la liste")
+    print("✓ Liste : jour et date en blanc, aujourd'hui en vert")
+
+
+def no_week_tasks() -> None:
+    """Vue Week : sans le bouton / la bande « Sometime this week »."""
+    edit(MAIN / "java/calino/malinov/ski/ui/range/RangeScreen.kt", [
+        ("    val stripShown = shelfLayout.kind == WeekShelfKind.Strip && shelfLayout.hasTasks\n",
+         "    val stripShown = shelfLayout.kind == WeekShelfKind.Strip && shelfLayout.hasTasks && PersoShowWeekTasks\n"),
+        ("    val badgeShown = shelfLayout.kind == WeekShelfKind.Badge\n",
+         "    val badgeShown = shelfLayout.kind == WeekShelfKind.Badge && PersoShowWeekTasks\n"),
+    ], "Sometime this week")
+    path = MAIN / "java/calino/malinov/ski/ui/range/RangeScreen.kt"
+    path.write_text(path.read_text(encoding="utf-8") + "\n\n/** Perso : bouton « Sometime this week » masqué. */\nprivate val PersoShowWeekTasks: Boolean get() = false\n", encoding="utf-8")
+    print("✓ Week : sans « Sometime this week »")
+
+
 if __name__ == "__main__":
     patch_theme()
     replace_font()
@@ -453,3 +496,6 @@ if __name__ == "__main__":
     week_default_view()
     month_header()
     label_font()
+    countdown_white()
+    agenda_day_header()
+    no_week_tasks()
