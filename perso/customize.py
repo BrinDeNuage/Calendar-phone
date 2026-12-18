@@ -480,15 +480,26 @@ def no_week_tasks() -> None:
 def opaque_week_header() -> None:
     """Week : bandeau des jours opaque (plus de transparence) ; plus de trait vert sous la barre du haut."""
     edit(MAIN / "java/calino/malinov/ski/ui/range/RangeScreen.kt", [(
-        "            Modifier.fillMaxWidth().onSizeChanged { size ->\n                stripHeight",
-        "            Modifier.fillMaxWidth().background(CalinoColors.Canvas).onSizeChanged { size ->\n                stripHeight",
+        """            Modifier.fillMaxWidth().onSizeChanged { size ->
+                stripHeight = with(density) { size.height.toDp() }
+                onStripHeight(stripHeight)
+            },""",
+        """            Modifier.fillMaxWidth().background(CalinoColors.Canvas).onSizeChanged { size ->
+                stripHeight = with(density) { size.height.toDp() }
+                onStripHeight(stripHeight)
+            }.padding(bottom = 6.dp),""",
     )], "Bandeau des jours")
+    # Le « verre dépoli » derrière le bandeau devient un fond plein
+    edit(MAIN / "java/calino/malinov/ski/ui/home/HomeScreen.kt", [(
+        "drawRect(colors.Canvas.copy(alpha = lerp(1f, .74f, laneBlend)))",
+        "drawRect(colors.Canvas)",
+    )], "Transparence du bandeau")
     edit(MAIN / "java/calino/malinov/ski/ui/components/CalinoComponents.kt", [(
         """        Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 16.dp)
             .background(CalinoColors.Accent.copy(alpha = .22f)),""",
         """        Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 16.dp),""",
     )], "Trait vert de l'en-tête")
-    print("✓ Bandeau des jours opaque, sans trait vert sous l'en-tête")
+    print("✓ Bandeau des jours opaque (+ marge sous les journées entières), sans trait vert")
 
 
 if __name__ == "__main__":
