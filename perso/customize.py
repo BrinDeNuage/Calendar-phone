@@ -361,6 +361,75 @@ def widget_cards_style() -> None:
     print("✓ Widget Cards : style de la vue List")
 
 
+def week_default_view() -> None:
+    """« Range » s'appelle « Week » et devient la vue d'ouverture par défaut."""
+    opts = MAIN / "java/calino/malinov/ski/util/CalinoDisplayOptions.kt"
+    edit(opts, [
+        ('    Week("Week", 0f),', '    Week("Week strip", 0f),'),
+        ('    Range("Range", null),', '    Range("Week", null),'),
+        ("        val Default = Week\n", "        val Default = Range\n"),
+    ], "Vue par défaut")
+    edit(MAIN / "res/values/strings_calendar.xml", [
+        ('<string name="cal_route_range">Range</string>', '<string name="cal_route_range">Week</string>'),
+        ('<string name="cal_range_page">Range</string>', '<string name="cal_range_page">Week</string>'),
+    ], "Libellé Range")
+    print("✓ « Range » → « Week », vue par défaut")
+
+
+def month_header() -> None:
+    """En-tête Month : icône verte au lieu de « today », mois abrégé si besoin, année alignée."""
+    comp = MAIN / "java/calino/malinov/ski/ui/components/CalinoComponents.kt"
+    edit(comp, [
+        ("    todayIcon: ImageVector? = null,\n", "    todayIcon: ImageVector? = CalinoIcons.CalendarToday,\n"),
+        ("""    Row(modifier, verticalAlignment = Alignment.Bottom) {
+        // The month name yields the space, not the year: a long name may
+        // ellipsize, but "2026" must never break across two lines.
+        Text(
+            month.month.getDisplayName(TextStyle.FULL, locale).replaceFirstChar { it.uppercase(locale) },
+            style = CalinoTypography.titleLarge.copy(fontSize = 27.sp, lineHeight = 30.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(
+            month.year.toString(),
+            style = CalinoTypography.bodyMedium,
+            color = CalinoColors.Ink3,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(start = 7.dp, bottom = 4.dp),
+        )""",
+         """    // Perso : mois complet s'il tient, sinon abrégé (« Dec »), et l'année sur la même ligne de base.
+    val shortMonth = androidx.compose.runtime.remember(month) { androidx.compose.runtime.mutableStateOf(false) }
+    Row(modifier) {
+        Text(
+            month.month.getDisplayName(if (shortMonth.value) TextStyle.SHORT else TextStyle.FULL, locale).replaceFirstChar { it.uppercase(locale) },
+            style = CalinoTypography.titleLarge.copy(fontSize = 27.sp, lineHeight = 30.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (it.hasVisualOverflow && !shortMonth.value) shortMonth.value = true },
+            modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+        )
+        Text(
+            month.year.toString(),
+            style = CalinoTypography.bodyMedium,
+            color = CalinoColors.Ink3,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(start = 7.dp).alignByBaseline(),
+        )"""),
+    ], "En-tête Month")
+    print("✓ En-tête Month : icône Today, mois abrégé, année alignée")
+
+
+def label_font() -> None:
+    """Titres de sections (VIEWS, CALENDAR, LOCATION…) dans la police normale au lieu de la police à chasse fixe."""
+    edit(MAIN / "java/calino/malinov/ski/design/CalinoTheme.kt", [
+        ("private val Mono = FontFamily.Monospace", "private val Mono = FontFamily.Default"),
+    ], "Police des titres")
+    print("✓ Titres de sections : police normale")
+
+
 if __name__ == "__main__":
     patch_theme()
     replace_font()
@@ -377,3 +446,6 @@ if __name__ == "__main__":
     calendar_eye()
     notification_icon()
     widget_cards_style()
+    week_default_view()
+    month_header()
+    label_font()
