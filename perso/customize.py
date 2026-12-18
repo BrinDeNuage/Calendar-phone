@@ -487,7 +487,10 @@ def opaque_week_header() -> None:
         """            Modifier.fillMaxWidth().background(CalinoColors.Canvas).onSizeChanged { size ->
                 stripHeight = with(density) { size.height.toDp() }
                 onStripHeight(stripHeight)
-            }.padding(bottom = 6.dp),""",
+            },""",
+    ), (
+        "            Spacer(Modifier.fillMaxWidth().height(1.dp).background(CalinoColors.Line))\n        }\n    }",
+        "            Spacer(Modifier.height(6.dp))\n            Spacer(Modifier.fillMaxWidth().height(1.dp).background(CalinoColors.Line))\n        }\n    }",
     )], "Bandeau des jours")
     # Le « verre dépoli » derrière le bandeau devient un fond plein
     edit(MAIN / "java/calino/malinov/ski/ui/home/HomeScreen.kt", [(
