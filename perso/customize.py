@@ -505,6 +505,28 @@ def opaque_week_header() -> None:
     print("✓ Bandeau des jours opaque (+ marge sous les journées entières), sans trait vert")
 
 
+def calendar_color_on_save() -> None:
+    """Nouvel événement (ou tâche) : couleur de son calendrier dès l'enregistrement, au lieu du rose par défaut."""
+    edit(MAIN / "java/calino/malinov/ski/data/repository/CalDavRepository.kt", [
+        ("input.copy(calendarId = source.calendar.url)",
+         "input.copy(calendarId = source.calendar.url, color = source.calendar.color)"),
+        ("input.copy(calendarId = destination.calendar.url)",
+         "input.copy(calendarId = destination.calendar.url, color = destination.calendar.color)"),
+        ("ordered.copy(calendarId = source.calendar.url)",
+         "ordered.copy(calendarId = source.calendar.url, color = source.calendar.color)"),
+    ], "Couleur des nouveaux événements")
+    print("✓ Nouveaux événements : couleur du calendrier")
+
+
+def contacts_stay_off() -> None:
+    """Contacts : l'appli ne réactive plus l'option toute seule quand le serveur contient des contacts."""
+    edit(MAIN / "java/calino/malinov/ski/MainActivity.kt", [(
+        "        if (detected.contactsEnabled != preferences.contactsEnabled) preferences.setContactsEnabled(detected.contactsEnabled)\n",
+        "",
+    )], "Option Contacts")
+    print("✓ Contacts : reste désactivé si tu le désactives")
+
+
 if __name__ == "__main__":
     patch_theme()
     replace_font()
@@ -528,3 +550,5 @@ if __name__ == "__main__":
     agenda_day_header()
     no_week_tasks()
     opaque_week_header()
+    calendar_color_on_save()
+    contacts_stay_off()
