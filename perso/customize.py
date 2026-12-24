@@ -527,6 +527,93 @@ def contacts_stay_off() -> None:
     print("✓ Contacts : reste désactivé si tu le désactives")
 
 
+def auto_sync() -> None:
+    """Appli ouverte : relit le serveur au retour au premier plan, puis chaque minute."""
+    edit(MAIN / "java/calino/malinov/ski/MainActivity.kt", [(
+        """    override fun onStart() {
+        super.onStart()
+        CalinoContainer.get(application).setForeground(true)
+    }
+""",
+        """    private var persoAutoSync: kotlinx.coroutines.Job? = null
+    private var persoStartedOnce = false
+
+    override fun onStart() {
+        super.onStart()
+        val container = CalinoContainer.get(application)
+        container.setForeground(true)
+        // Au tout premier affichage, l'appli lance déjà sa propre synchro.
+        val syncNow = persoStartedOnce
+        persoStartedOnce = true
+        persoAutoSync?.cancel()
+        persoAutoSync = container.scope.launch {
+            if (syncNow) runCatching { container.syncConnectedAccounts() }
+            while (true) {
+                delay(60_000L)
+                runCatching { container.syncConnectedAccounts() }
+            }
+        }
+    }
+""",
+    ), (
+        """    override fun onStop() {
+        CalinoContainer.get(application).setForeground(false)
+""",
+        """    override fun onStop() {
+        persoAutoSync?.cancel()
+        CalinoContainer.get(application).setForeground(false)
+""",
+    )], "Synchro automatique")
+    print("✓ Synchro : au retour dans l'appli, puis chaque minute")
+
+
+def keep_missed_changes() -> None:
+    """Synchro coupée en route : ne plus oublier les modifications qui n'ont pas été lues.
+
+    À l'origine, l'appli enregistre « je suis à jour jusqu'ici » dès qu'elle
+    demande au serveur où il en est, donc avant de télécharger les évènements.
+    Si elle est coupée entre les deux, la modification est ignorée pour toujours.
+    Ici, le repère n'avance qu'une fois les évènements enregistrés.
+    """
+    base = MAIN / "java/calino/malinov/ski/data/caldav"
+    edit(base / "CalDavConnectionManager.kt", [(
+        "    val enabledById = account.calendars.associate { it.id to it.enabled }\n    val visibleById",
+        "    val storedById = account.calendars.associateBy { it.id }\n"
+        "    val enabledById = account.calendars.associate { it.id to it.enabled }\n    val visibleById",
+    ), (
+        """            readOnly = calendar.readOnly,
+            ctag = calendar.ctag,
+            syncToken = calendar.syncToken,
+            visible =""",
+        """            readOnly = calendar.readOnly,
+            ctag = storedById[calendar.url]?.ctag,
+            syncToken = storedById[calendar.url]?.syncToken,
+            visible =""",
+    ), (
+        "        val enabledById = account.addressBooks.associate { it.id to it.enabled }\n",
+        "        val storedById = account.addressBooks.associateBy { it.url }\n"
+        "        val enabledById = account.addressBooks.associate { it.id to it.enabled }\n",
+    ), (
+        """                ctag = book.ctag,
+                syncToken = book.syncToken,
+                enabled =""",
+        """                ctag = storedById[book.url]?.ctag,
+                syncToken = storedById[book.url]?.syncToken,
+                enabled =""",
+    )], "Repère de synchro")
+    # Nouveau nom de champ : les repères déjà faussés sur le téléphone sont
+    # ignorés, donc tout est relu une fois après l'installation.
+    edit(base / "CalDavAccountJson.kt", [
+        ('"syncToken"', '"persoSyncToken"'),
+        # Un repère vide relu depuis le JSON ne doit pas devenir le texte « null ».
+        ('book.optString("persoSyncToken").takeIf { it.isNotEmpty() }',
+         'book.optString("persoSyncToken").takeUnless { it.isBlank() || it == "null" }'),
+        ('book.optString("ctag").takeIf { it.isNotEmpty() }',
+         'book.optString("ctag").takeUnless { it.isBlank() || it == "null" }'),
+    ], "Relecture complète")
+    print("✓ Synchro : plus de modification oubliée (+ relecture complète après l'installation)")
+
+
 if __name__ == "__main__":
     patch_theme()
     replace_font()
@@ -552,3 +639,5 @@ if __name__ == "__main__":
     opaque_week_header()
     calendar_color_on_save()
     contacts_stay_off()
+    auto_sync()
+    keep_missed_changes()
